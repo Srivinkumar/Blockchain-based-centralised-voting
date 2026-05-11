@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BLOCKVOTE</title>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:linear-gradient(to bottom,#e8f5e9,#d6ecff);
+}
+
+.header{
+background:#0b5d1e;
+color:white;
+padding:22px;
+text-align:center;
+font-size:34px;
+font-weight:bold;
+letter-spacing:2px;
+}
+
+.subheader{
+text-align:center;
+padding:12px;
+background:#d6ecff;
+font-weight:bold;
+color:#124d68;
+font-size:18px;
+}
+
+.container{
+width:90%;
+max-width:1100px;
+margin:30px auto;
+}
+
+.login-box{
+background:white;
+padding:25px;
+border-radius:16px;
+text-align:center;
+box-shadow:0 4px 15px rgba(0,0,0,0.1);
+}
+
+.connect-btn{
+background:#1565c0;
+color:white;
+border:none;
+padding:14px 28px;
+border-radius:10px;
+font-size:16px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.connect-btn:hover{
+background:#0d47a1;
+}
+
+#status{
+margin-top:15px;
+font-weight:bold;
+color:#0b5d1e;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:25px;
+margin-top:35px;
+}
+
+.card{
+background:white;
+padding:25px;
+border-radius:18px;
+text-align:center;
+box-shadow:0 4px 18px rgba(0,0,0,0.1);
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-5px);
+}
+
+.symbol{
+font-size:60px;
+}
+
+.party{
+background:#d6ecff;
+display:inline-block;
+padding:7px 16px;
+border-radius:25px;
+margin-top:12px;
+font-weight:bold;
+color:#124d68;
+}
+
+.name{
+font-size:26px;
+margin-top:16px;
+font-weight:bold;
+color:#0b5d1e;
+text-transform:capitalize;
+}
+
+.vote-btn{
+margin-top:18px;
+background:#0b5d1e;
+color:white;
+border:none;
+padding:13px 25px;
+border-radius:10px;
+cursor:pointer;
+font-size:16px;
+font-weight:bold;
+}
+
+.vote-btn:hover{
+background:#084315;
+}
+
+.footer{
+margin-top:40px;
+padding:20px;
+text-align:center;
+font-weight:bold;
+color:#124d68;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="header">
+BLOCKVOTE
+</div>
+
+<div class="subheader">
+Government Blockchain Voting System
+</div>
+
+<div class="container">
+
+<div class="login-box">
+
+<h2>Secure Voter Login</h2>
+
+<button class="connect-btn" onclick="connectWallet()">
+Connect MetaMask Wallet
+</button>
+
+<p id="status">
+Wallet Not Connected
+</p>
+
+</div>
+
+<div class="grid" id="candidateGrid"></div>
+
+</div>
+
+<div class="footer">
+Transparent • Secure • Decentralized
+</div>
+
+<script>
+
+const CONTRACT_ADDRESS =
+"0x2d31d275A175cBCfc861256877d1A5767B7edaD6";
+
+const ABI = [
+{
+"inputs":[
+{
+"internalType":"string[]",
+"name":"candidateNames",
+"type":"string[]"
+}
+],
+"stateMutability":"nonpayable",
+"type":"constructor"
+},
+{
+"inputs":[
+{
+"internalType":"uint256",
+"name":"candidateIndex",
+"type":"uint256"
+}
+],
+"name":"vote",
+"outputs":[],
+"stateMutability":"nonpayable",
+"type":"function"
+},
+{
+"inputs":[
+{
+"internalType":"uint256",
+"name":"",
+"type":"uint256"
+}
+],
+"name":"candidates",
+"outputs":[
+{
+"internalType":"string",
+"name":"name",
+"type":"string"
+},
+{
+"internalType":"uint256",
+"name":"voteCount",
+"type":"uint256"
+}
+],
+"stateMutability":"view",
+"type":"function"
+},
+{
+"inputs":[],
+"name":"getResults",
+"outputs":[
+{
+"components":[
+{
+"internalType":"string",
+"name":"name",
+"type":"string"
+},
+{
+"internalType":"uint256",
+"name":"voteCount",
+"type":"uint256"
+}
+],
+"internalType":"struct Voting.Candidate[]",
+"name":"",
+"type":"tuple[]"
+}
+],
+"stateMutability":"view",
+"type":"function"
+},
+{
+"inputs":[
+{
+"internalType":"address",
+"name":"",
+"type":"address"
+}
+],
+"name":"hasVoted",
+"outputs":[
+{
+"internalType":"bool",
+"name":"",
+"type":"bool"
+}
+],
+"stateMutability":"view",
+"type":"function"
+}
+];
+
+const symbols =
+["✂️","🖊️","📘","💡","🪭"];
+
+const parties =
+["WSK","QAM","RTI","ECN","FIG"];
+
+const names =
+["praveen","ashwin","srivin","dilipkumar","priyadharshan"];
+
+let contract;
+
+async function connectWallet(){
+
+try{
+
+if(!window.ethereum){
+
+alert("Please install MetaMask");
+
+return;
+}
+
+await window.ethereum.request({
+method:"eth_requestAccounts"
+});
+
+await window.ethereum.request({
+method:'wallet_switchEthereumChain',
+params:[{ chainId:'0xaa36a7' }]
+});
+
+const provider =
+new ethers.providers.Web3Provider(window.ethereum);
+
+await provider.send("eth_requestAccounts", []);
+
+const signer =
+provider.getSigner();
+
+const address =
+await signer.getAddress();
+
+contract =
+new ethers.Contract(
+CONTRACT_ADDRESS,
+ABI,
+signer
+);
+
+document.getElementById("status").innerHTML =
+"Connected : " +
+address.substring(0,6) +
+"..." +
+address.substring(address.length-4);
+
+loadCandidates();
+
+}catch(err){
+
+console.log(err);
+
+alert(err.message);
+}
+}
+
+function loadCandidates(){
+
+const grid =
+document.getElementById("candidateGrid");
+
+grid.innerHTML = "";
+
+for(let i=0;i<5;i++){
+
+grid.innerHTML += `
+
+<div class="card">
+
+<div class="symbol">
+${symbols[i]}
+</div>
+
+<div class="party">
+${parties[i]}
+</div>
+
+<div class="name">
+${names[i]}
+</div>
+
+<button
+class="vote-btn"
+onclick="vote(${i})">
+
+Cast Vote
+
+</button>
+
+</div>
+
+`;
+
+}
+}
+
+async function vote(index){
+
+try{
+
+document.getElementById("status").innerHTML =
+"Waiting for transaction confirmation...";
+
+const tx =
+await contract.vote(index);
+
+await tx.wait();
+
+document.getElementById("status").innerHTML =
+"Vote Cast Successfully";
+
+}catch(err){
+
+console.log(err);
+
+document.getElementById("status").innerHTML =
+err.reason || err.message;
+}
+}
+
+</script>
+
+</body>
+
+</html>
